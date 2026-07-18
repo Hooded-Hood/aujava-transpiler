@@ -1,0 +1,25 @@
+class Animal {
+    int legs;
+}
+
+class Dog extends Animal {
+    boolean bark() {
+        return true;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Animal a = new Animal();
+        Dog d = new Dog();
+
+        // Error 1: Type Checking Mismatch (Assigning boolean to int)
+        int x = d.bark(); 
+
+        // Error 2: Scope/Definition Error (Accessing a non-existent variable)
+        System.out.println(missingVariable); 
+
+        // Error 3: Floating control structures (Break used outside of a loop context)
+        break; 
+    }
+}

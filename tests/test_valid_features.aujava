@@ -1,0 +1,26 @@
+class Calculator {
+    int modifier;
+
+    int compute(int base, boolean doubleIt) {
+        modifier = 5;
+        if (doubleIt) {
+            return base * 2 + modifier;
+        } else {
+            return base + modifier;
+        }
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Calculator calc = new Calculator();
+        
+        // Testing operator precedence: 10 + (2 * 3) = 16
+        int result = 10 + 2 * 3; 
+        System.out.println(result);
+        
+        // Testing object instance invocation and assignment
+        int dynamicResult = calc.compute(20, true); // Should be (20 * 2) + 5 = 45
+        System.out.println(dynamicResult);
+    }
+}
