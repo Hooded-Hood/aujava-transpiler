@@ -31,16 +31,13 @@ Design (read this before extending):
   Local variable reads are NOT copied into a temp (that would be
   wasteful busywork, not real TAC) -- they're referenced directly.
 
-* Control flow (if/while/break/continue) is emitted using C's native
-  if/while/break/continue rather than goto-based TAC. This is a
-  deliberate simplification: C already gives us structured control
-  flow "for free", so we lower AUJava if/while straight into it after
-  TAC-lowering the condition expression. `while` is compiled to
-  `while (1) { <cond TAC>; if (!cond) break; <body> }` so conditions
-  with side effects (e.g. method calls) are safely re-evaluated each
-  iteration. If your assignment strictly requires goto/label-based TAC
-  for control flow too, that's a natural extension point -- see
-  TASKS.md.
+* Control flow (if/else/while/break/continue) is emitted using goto/label
+  TAC as required by the project spec:
+      if/else  ->  if (!cond) goto if_else_N; if_then_N: ... goto if_end_N; if_else_N: ... if_end_N:
+      while    ->  loop_start_N: if (!cond) goto loop_end_N; ... goto loop_start_N; loop_end_N:
+      break    ->  goto loop_end_N;
+      continue ->  goto loop_start_N;
+  A stack of (start_label, end_label) pairs tracks nested loops.
 """
 
 from . import ast_nodes as A
@@ -82,11 +79,17 @@ class MethodBodyGen:
         self.method = method
         self.lines = []
         self.temp_count = 0
+        self.label_count = 0
+        self.loop_stack = []
         self.level = 1  # indentation level (1 = inside the function braces)
 
     def new_temp(self):
         self.temp_count += 1
         return f"_t_{self.temp_count}"
+
+    def new_label(self, prefix=""):
+        self.label_count += 1
+        return f"{prefix}_{self.label_count}"
 
     def emit(self, text):
         self.lines.append(("    " * self.level) + text)
@@ -120,28 +123,42 @@ class MethodBodyGen:
             self.emit(f'printf("%d\\n", {val});')
         elif isinstance(stmt, A.IfStmt):
             cond = self.gen_expr(stmt.condition)
-            self.emit(f"if ({cond}) {{")
-            self.level += 1
-            self._gen_body(stmt.then_block)
-            self.level -= 1
+            else_label = self.new_label("if_else")
+            end_label = self.new_label("if_end")
             if stmt.else_block is not None:
-                self.emit("} else {")
-                self.level += 1
+                self.emit(f"if (!({cond})) goto {else_label};")
+                then_label = self.new_label("if_then")
+                self.emit(f"{then_label}:")
+                self._gen_body(stmt.then_block)
+                self.emit(f"goto {end_label};")
+                self.emit(f"{else_label}:")
                 self._gen_body(stmt.else_block)
-                self.level -= 1
-            self.emit("}")
+                self.emit(f"{end_label}:")
+            else:
+                self.emit(f"if (!({cond})) goto {end_label};")
+                self._gen_body(stmt.then_block)
+                self.emit(f"{end_label}:")
         elif isinstance(stmt, A.WhileStmt):
-            self.emit("while (1) {")
-            self.level += 1
+            start_label = self.new_label("loop_start")
+            end_label = self.new_label("loop_end")
+            self.loop_stack.append((start_label, end_label))
+            self.emit(f"{start_label}:")
             cond = self.gen_expr(stmt.condition)
-            self.emit(f"if (!({cond})) break;")
+            self.emit(f"if (!({cond})) goto {end_label};")
             self._gen_body(stmt.body)
-            self.level -= 1
-            self.emit("}")
+            self.emit(f"goto {start_label};")
+            self.emit(f"{end_label}:")
+            self.loop_stack.pop()
         elif isinstance(stmt, A.BreakStmt):
-            self.emit("break;")
+            if not self.loop_stack:
+                raise CodeGenError("'break' used outside of a loop")
+            _, end_label = self.loop_stack[-1]
+            self.emit(f"goto {end_label};")
         elif isinstance(stmt, A.ContinueStmt):
-            self.emit("continue;")
+            if not self.loop_stack:
+                raise CodeGenError("'continue' used outside of a loop")
+            start_label, _ = self.loop_stack[-1]
+            self.emit(f"goto {start_label};")
         elif isinstance(stmt, A.ReturnStmt):
             if stmt.value is None:
                 self.emit("return;")

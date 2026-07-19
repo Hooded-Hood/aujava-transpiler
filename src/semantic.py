@@ -183,9 +183,9 @@ class SemanticAnalyzer:
             self.type_of(stmt.expr)
         elif isinstance(stmt, A.PrintStmt):
             t = self.type_of(stmt.expr)
-            if t != "int":
+            if t not in ("int", "boolean"):
                 raise SemanticError(
-                    f"System.out.println expects an int argument, got {t}",
+                    f"System.out.println expects an int or boolean argument, got {t}",
                     stmt.line,
                     stmt.col,
                 )

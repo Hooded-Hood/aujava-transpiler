@@ -32,15 +32,17 @@ int Calculator_function_compute(void* self_raw, int base, int doubleIt) {
     struct Calculator* self = (struct Calculator*) self_raw;
     int _t_1 = 5;
     self->modifier = _t_1;
-    if (doubleIt) {
-        int _t_2 = 2;
-        int _t_3 = base * _t_2;
-        int _t_4 = _t_3 + self->modifier;
-        return _t_4;
-    } else {
-        int _t_5 = base + self->modifier;
-        return _t_5;
-    }
+    if (!(doubleIt)) goto if_else_1;
+    if_then_3:
+    int _t_2 = 2;
+    int _t_3 = base * _t_2;
+    int _t_4 = _t_3 + self->modifier;
+    return _t_4;
+    goto if_end_2;
+    if_else_1:
+    int _t_5 = base + self->modifier;
+    return _t_5;
+    if_end_2:
 }
 
 void Main_function_main(char** args) {
